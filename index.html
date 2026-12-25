@@ -1,0 +1,389 @@
+Siap, ini kode lengkap index.html untuk Dasawarsa Coffee and Roasters — Divisi Kitchen yang siap di-upload ke GitHub Pages.
+Di dalamnya sudah mencakup:
+ * Memilih sheet aktif (misalnya SO_25 Desember 2026).
+ * Membuat sheet baru berdasarkan pilihan tanggal dengan format SO_tgl bulan tahun (meng-copy seluruh data dari sheet sebelumnya).
+ * Input Barang Datang (dan juga mendukung Barang Keluar) lewat free text yang otomatis mencocokkan nama barang di sheet.
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Opname Kitchen - Dasawarsa Coffee & Roasters</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-100 text-stone-800 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-amber-950 text-amber-50 shadow-md">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold tracking-wide">Dasawarsa Coffee & Roasters</h1>
+        <p class="text-xs text-amber-200/80">Automation Stock Opname • Divisi Kitchen</p>
+      </div>
+      <span id="statusBadge" class="text-xs bg-amber-800 px-3 py-1 rounded-full">Siap</span>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Sheet Aktif -->
+    <section class="bg-white rounded-xl shadow-sm p-4 border border-stone-200">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+        <label for="sheetSelect" class="text-sm font-semibold text-stone-700">Sheet Aktif</label>
+        <span id="activeSheetInfo" class="text-xs text-stone-500"></span>
+      </div>
+      <div class="flex gap-2">
+        <select id="sheetSelect" class="flex-1 border border-stone-300 rounded-lg px-3 py-2 text-sm bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <option value="">Memuat daftar sheet...</option>
+        </select>
+        <button type="button" onclick="loadSheets()" class="px-4 py-2 bg-stone-200 hover:bg-stone-300 rounded-lg text-sm font-medium transition">
+          Refresh
+        </button>
+      </div>
+    </section>
+
+    <!-- Notifikasi -->
+    <div id="alertBox" class="hidden rounded-lg p-3 text-sm font-medium"></div>
+
+    <!-- Fitur 1: Tambah Sheet Baru -->
+    <section class="bg-white rounded-xl shadow-sm p-5 border border-stone-200">
+      <h2 class="text-base font-bold text-amber-950 mb-1">1. Tambah Sheet Baru (Copy Sheet Sebelumnya)</h2>
+      <p class="text-xs text-stone-500 mb-4">
+        Pilih tanggal untuk membuat sheet baru dengan format <code class="bg-stone-100 px-1.5 py-0.5 rounded">SO_tgl bulan tahun</code> dan menyalin seluruh data dari sheet aktif.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input
+          type="date"
+          id="newDateInput"
+          class="flex-1 border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700"
+        />
+        <button
+          type="button"
+          id="btnCreateSheet"
+          onclick="createNewSheet()"
+          class="bg-amber-900 hover:bg-amber-800 disabled:opacity-50 text-white font-semibold px-5 py-2 rounded-lg text-sm transition"
+        >
+          + Buat Sheet Baru
+        </button>
+      </div>
+      <p id="previewSheetName" class="text-xs text-amber-800 mt-2 font-medium"></p>
+    </section>
+
+    <!-- Fitur 2: Input Barang Datang (Free Text Auto-Match) -->
+    <section class="bg-white rounded-xl shadow-sm p-5 border border-stone-200">
+      <h2 class="text-base font-bold text-amber-950 mb-1">2. Tambah Barang Datang (Free Text)</h2>
+      <p class="text-xs text-stone-500 mb-4">
+        Ketik nama barang secara bebas; sistem akan mencocokkan dan mengisi otomatis ke sheet yang dipilih.
+      </p>
+
+      <form onsubmit="submitStock(event)" class="space-y-3">
+        <div>
+          <label for="namaBarangInput" class="block text-xs font-semibold text-stone-600 mb-1">Nama Barang</label>
+          <input
+            list="itemSuggestions"
+            id="namaBarangInput"
+            placeholder="Contoh: Susu Fresh Milk, Kopi House Blend, Butter..."
+            required
+            class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700"
+          />
+          <datalist id="itemSuggestions"></datalist>
+          <p id="matchHint" class="text-xs text-stone-500 mt-1"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="tipeInput" class="block text-xs font-semibold text-stone-600 mb-1">Jenis Transaksi</label>
+            <select id="tipeInput" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-700">
+              <option value="masuk">Barang Datang (+)</option>
+              <option value="keluar">Barang Keluar (-)</option>
+            </select>
+          </div>
+          <div>
+            <label for="qtyInput" class="block text-xs font-semibold text-stone-600 mb-1">Jumlah (Qty)</label>
+            <input
+              type="number"
+              id="qtyInput"
+              min="0.01"
+              step="any"
+              placeholder="0"
+              required
+              class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          id="btnSubmitStock"
+          class="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition"
+        >
+          Simpan ke Sheet
+        </button>
+      </form>
+    </section>
+
+    <!-- Tabel Data Stock Opname -->
+    <section class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+      <div class="px-5 py-3 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-stone-700">Data Stock Opname</h2>
+        <div class="flex items-center gap-3">
+          <input
+            type="text"
+            id="searchTableInput"
+            oninput="renderTable()"
+            placeholder="Cari di tabel..."
+            class="border border-stone-300 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-amber-700"
+          />
+          <span id="itemCount" class="text-xs text-stone-500 whitespace-nowrap">0 item</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-96">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-stone-50 text-stone-600 sticky top-0 border-b">
+            <tr>
+              <th class="px-4 py-2.5">Nama Barang</th>
+              <th class="px-3 py-2.5 text-center">Satuan</th>
+              <th class="px-3 py-2.5 text-right">Awal</th>
+              <th class="px-3 py-2.5 text-right text-emerald-700">Datang</th>
+              <th class="px-3 py-2.5 text-right text-rose-700">Keluar</th>
+              <th class="px-4 py-2.5 text-right font-bold">Akhir</th>
+            </tr>
+          </thead>
+          <tbody id="itemsTableBody" class="divide-y divide-stone-100">
+            <tr><td colspan="6" class="px-4 py-6 text-center text-stone-400">Belum ada data dimuat.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // Ganti dengan URL Web App Google Apps Script Anda
+    const API_URL = "PASTE_WEB_APP_URL_ANDA_DI_SINI";
+
+    const BULAN_ID = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+
+    let currentItems = [];
+
+    function formatSheetNameFromDate(dateStr) {
+      if (!dateStr) return "";
+      const [year, month, day] = dateStr.split("-");
+      return `SO_${parseInt(day, 10)} ${BULAN_ID[parseInt(month, 10) - 1]} ${year}`;
+    }
+
+    function showAlert(message, isError = false) {
+      const box = document.getElementById("alertBox");
+      box.textContent = message;
+      box.className = isError
+        ? "rounded-lg p-3 text-sm font-medium bg-rose-100 text-rose-800 border border-rose-200"
+        : "rounded-lg p-3 text-sm font-medium bg-emerald-100 text-emerald-800 border border-emerald-200";
+      box.classList.remove("hidden");
+      clearTimeout(window.__alertTimer);
+      window.__alertTimer = setTimeout(() => box.classList.add("hidden"), 5000);
+    }
+
+    function updateMatchHint() {
+      const query = document.getElementById("namaBarangInput").value.trim().toLowerCase();
+      const hint = document.getElementById("matchHint");
+      if (!query) {
+        hint.textContent = "";
+        return;
+      }
+      const exact = currentItems.find(i => i.nama.toLowerCase() === query);
+      if (exact) {
+        hint.textContent = `Cocok: ${exact.nama} (${exact.satuan})`;
+        hint.className = "text-xs text-emerald-700 mt-1 font-medium";
+        return;
+      }
+      const partial = currentItems.find(i => i.nama.toLowerCase().includes(query));
+      if (partial) {
+        hint.textContent = `Perkiraan cocok: ${partial.nama} (${partial.satuan})`;
+        hint.className = "text-xs text-amber-700 mt-1";
+      } else {
+        hint.textContent = "Nama belum cocok dengan daftar di sheet (cek ejaan saat simpan).";
+        hint.className = "text-xs text-rose-600 mt-1";
+      }
+    }
+
+    function renderTable() {
+      const filter = document.getElementById("searchTableInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("itemsTableBody");
+      const filtered = filter
+        ? currentItems.filter(i => i.nama.toLowerCase().includes(filter))
+        : currentItems;
+
+      document.getElementById("itemCount").textContent = `${filtered.length} item`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-stone-400">Tidak ada data yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-stone-50">
+          <td class="px-4 py-2 font-medium">${item.nama}</td>
+          <td class="px-3 py-2 text-center text-stone-500">${item.satuan}</td>
+          <td class="px-3 py-2 text-right">${item.stokAwal}</td>
+          <td class="px-3 py-2 text-right text-emerald-700 font-medium">${item.masuk}</td>
+          <td class="px-3 py-2 text-right text-rose-700 font-medium">${item.keluar}</td>
+          <td class="px-4 py-2 text-right font-bold">${item.stokAkhir}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadSheets(preferredSheet = "") {
+      const select = document.getElementById("sheetSelect");
+      const badge = document.getElementById("statusBadge");
+      badge.textContent = "Memuat...";
+
+      try {
+        const res = await fetch(`${API_URL}?action=getSheets`);
+        const data = await res.json();
+
+        if (data.status === "success" && Array.isArray(data.sheets) && data.sheets.length > 0) {
+          select.innerHTML = data.sheets.map(name => `<option value="${name}">${name}</option>`).join("");
+          const target = preferredSheet && data.sheets.includes(preferredSheet)
+            ? preferredSheet
+            : (data.sheets.includes("SO_25 Desember 2026") ? "SO_25 Desember 2026" : data.sheets[0]);
+          select.value = target;
+          badge.textContent = "Terhubung";
+          await loadItems(target);
+        } else {
+          select.innerHTML = `<option value="">Tidak ada sheet SO_</option>`;
+          badge.textContent = "Kosong";
+        }
+      } catch (err) {
+        badge.textContent = "Error";
+        showAlert("Gagal memuat daftar sheet. Periksa API_URL dan deployment Apps Script.", true);
+      }
+    }
+
+    async function loadItems(sheetName) {
+      if (!sheetName) return;
+      document.getElementById("activeSheetInfo").textContent = `Sheet: ${sheetName}`;
+      const tbody = document.getElementById("itemsTableBody");
+      const datalist = document.getElementById("itemSuggestions");
+      tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-stone-400">Memuat data barang...</td></tr>`;
+
+      try {
+        const res = await fetch(`${API_URL}?action=getItems&sheetName=${encodeURIComponent(sheetName)}`);
+        const data = await res.json();
+        if (data.status === "success") {
+          currentItems = data.items || [];
+          datalist.innerHTML = currentItems.map(item => `<option value="${item.nama}"></option>`).join("");
+          renderTable();
+          updateMatchHint();
+        } else {
+          showAlert(data.message || "Gagal memuat data sheet.", true);
+        }
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-500">Gagal memuat item.</td></tr>`;
+      }
+    }
+
+    async function createNewSheet() {
+      const sourceSheetName = document.getElementById("sheetSelect").value;
+      const dateVal = document.getElementById("newDateInput").value;
+      const newSheetName = formatSheetNameFromDate(dateVal);
+
+      if (!sourceSheetName) return showAlert("Pilih sheet sumber terlebih dahulu.", true);
+      if (!newSheetName) return showAlert("Pilih tanggal terlebih dahulu.", true);
+
+      const btn = document.getElementById("btnCreateSheet");
+      btn.disabled = true;
+      btn.textContent = "Membuat...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "createSheet",
+            sourceSheetName,
+            newSheetName
+          })
+        });
+        const data = await res.json();
+        if (data.status === "success") {
+          showAlert(data.message || `Sheet ${newSheetName} berhasil dibuat.`);
+          await loadSheets(newSheetName);
+        } else {
+          showAlert(data.message || "Gagal membuat sheet baru.", true);
+        }
+      } catch (err) {
+        showAlert("Terjadi kesalahan saat membuat sheet baru.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Buat Sheet Baru";
+      }
+    }
+
+    async function submitStock(event) {
+      event.preventDefault();
+      const sheetName = document.getElementById("sheetSelect").value;
+      const namaBarang = document.getElementById("namaBarangInput").value.trim();
+      const tipe = document.getElementById("tipeInput").value;
+      const qty = Number(document.getElementById("qtyInput").value);
+
+      if (!sheetName) return showAlert("Pilih sheet aktif terlebih dahulu.", true);
+      if (!namaBarang || !(qty > 0)) return showAlert("Isi nama barang dan jumlah yang valid.", true);
+
+      const btn = document.getElementById("btnSubmitStock");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "addStock",
+            sheetName,
+            namaBarang,
+            tipe,
+            qty
+          })
+        });
+        const data = await res.json();
+        if (data.status === "success") {
+          showAlert(data.message || "Data berhasil disimpan.");
+          document.getElementById("namaBarangInput").value = "";
+          document.getElementById("qtyInput").value = "";
+          document.getElementById("matchHint").textContent = "";
+          await loadItems(sheetName);
+        } else {
+          showAlert(data.message || "Gagal menyimpan data.", true);
+        }
+      } catch (err) {
+        showAlert("Terjadi kesalahan saat menyimpan ke sheet.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan ke Sheet";
+      }
+    }
+
+    // Inisialisasi tanggal & listener
+    const dateInput = document.getElementById("newDateInput");
+    const defaultDate = "2026-12-26";
+    dateInput.value = defaultDate;
+    document.getElementById("previewSheetName").textContent = "Judul baru: " + formatSheetNameFromDate(defaultDate);
+
+    dateInput.addEventListener("change", () => {
+      document.getElementById("previewSheetName").textContent = "Judul baru: " + formatSheetNameFromDate(dateInput.value);
+    });
+
+    document.getElementById("sheetSelect").addEventListener("change", (e) => {
+      loadItems(e.target.value);
+    });
+
+    document.getElementById("namaBarangInput").addEventListener("input", updateMatchHint);
+
+    loadSheets("SO_25 Desember 2026");
+  </script>
+</body>
+</html>
+
+Setelah di-upload ke repository GitHub lalu aktifkan Settings > Pages, pastikan API_URL di baris ke-202 sudah diganti dengan URL Web App Google Apps Script Anda.
